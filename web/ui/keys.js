@@ -6,6 +6,13 @@ export const isMac = /Mac/.test(navigator.platform);
 
 const XK_ISO_Left_Tab = 0xfe20; // Shift+Tab; not in noVNC's table
 
+const MODIFIERS = {
+  ControlLeft: KeyTable.XK_Control_L,
+  ControlRight: KeyTable.XK_Control_R,
+  ShiftLeft: KeyTable.XK_Shift_L,
+  ShiftRight: KeyTable.XK_Shift_R,
+};
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function api(path, options) {
@@ -42,6 +49,9 @@ function writeLocal(text) {
 export function handleKeys({ screen, rfb, switchWindows, onText }) {
   // What is physically held down, as far as the remote machine knows.
   const held = { ctrl: false, shift: false };
+  // Which of the two keys it is: letting go of the other one does nothing, and
+  // pressing it would leave it down.
+  const codes = { ctrl: 'ControlLeft', shift: 'ShiftLeft' };
   // On a Mac, noVNC sends left ⌘ as Alt and right ⌘ as Super. We hold them back
   // until it is clear that they are not part of ⌘C or ⌘V, because programs open
   // their menus on a lone Alt.
@@ -55,14 +65,16 @@ export function handleKeys({ screen, rfb, switchWindows, onText }) {
 
   const send = (keysym, code, down) => rfb()?.sendKey(keysym, code, down);
 
+  const sendModifier = (name, down) => send(MODIFIERS[codes[name]], codes[name], down);
+
   // chord types one key with exactly these modifiers, whatever is held.
   function chord({ ctrl = false, shift = false }, keysym, code) {
     const from = { ...held };
-    if (ctrl !== from.ctrl) send(KeyTable.XK_Control_L, 'ControlLeft', ctrl);
-    if (shift !== from.shift) send(KeyTable.XK_Shift_L, 'ShiftLeft', shift);
+    if (ctrl !== from.ctrl) sendModifier('ctrl', ctrl);
+    if (shift !== from.shift) sendModifier('shift', shift);
     send(keysym, code);
-    if (shift !== held.shift) send(KeyTable.XK_Shift_L, 'ShiftLeft', held.shift);
-    if (ctrl !== held.ctrl) send(KeyTable.XK_Control_L, 'ControlLeft', held.ctrl);
+    if (shift !== held.shift) sendModifier('shift', held.shift);
+    if (ctrl !== held.ctrl) sendModifier('ctrl', held.ctrl);
   }
   const letter = (char, shift) =>
     chord({ ctrl: true, shift }, (shift ? char.toUpperCase() : char).charCodeAt(0), `Key${char.toUpperCase()}`);
@@ -127,6 +139,7 @@ export function handleKeys({ screen, rfb, switchWindows, onText }) {
 
   addEventListener('keydown', e => {
     if (!onDesktop()) return;
+    if (e.code in MODIFIERS) codes[e.code.startsWith('Shift') ? 'shift' : 'ctrl'] = e.code;
     held.ctrl = e.ctrlKey;
     held.shift = e.shiftKey;
     const command = isMac ? e.metaKey : e.ctrlKey;
@@ -156,7 +169,12 @@ export function handleKeys({ screen, rfb, switchWindows, onText }) {
     if (isMac && e.altKey && !command && e.code === 'Tab' && switchWindows()) {
       swallow(e);
       if (!switching) {
+        // Alt has to go down before Shift. The other way round x11vnc uses a
+        // different key for Alt, openbox does not notice that one's release,
+        // and its switcher eats the next letter.
+        if (e.shiftKey) sendModifier('shift', false);
         send(KeyTable.XK_Alt_L, 'AltLeft', true);
+        if (e.shiftKey) sendModifier('shift', true);
         switching = true;
       }
       // With a plain Tab, x11vnc would let go of Shift.
