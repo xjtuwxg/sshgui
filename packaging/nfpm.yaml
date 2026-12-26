@@ -1,0 +1,29 @@
+name: sshgui
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: x11
+maintainer: xjtuwxg <xjtuwxg@users.noreply.github.com>
+description: |
+  Open this machine's desktop in a browser, started over SSH.
+  Prints a URL that is reachable over Tailscale and keeps working after the
+  SSH connection is closed.
+homepage: https://github.com/xjtuwxg/sshgui
+license: MIT
+depends:
+  - x11vnc
+  - xvfb
+  - x11-utils
+  - dbus
+  - openbox
+  - xterm
+contents:
+  - src: dist/sshgui-linux-${ARCH}
+    dst: /usr/bin/sshgui
+    expand: true
+    file_info:
+      mode: 0755
+  - src: LICENSE
+    dst: /usr/share/doc/sshgui/copyright
+  - src: web/novnc/LICENSE.txt
+    dst: /usr/share/doc/sshgui/LICENSE.noVNC
