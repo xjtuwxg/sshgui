@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -21,7 +22,7 @@ func TestAccessNeedsToken(t *testing.T) {
 		return w.Result()
 	}
 
-	for _, target := range []string{"/", "/vnc.html", "/ui/app.js", "/ping", "/websockify", "/?token=", "/?token=wrong", "/vnc.html?token=secret"} {
+	for _, target := range []string{"/", "/vnc.html", "/ui/app.js", "/ping", "/clipboard", "/focus", "/websockify", "/?token=", "/?token=wrong", "/vnc.html?token=secret"} {
 		if got := get(target).StatusCode; got != http.StatusForbidden {
 			t.Errorf("GET %s without a cookie: got %d, want 403", target, got)
 		}
@@ -41,6 +42,34 @@ func TestAccessNeedsToken(t *testing.T) {
 	for _, target := range []string{"/", "/ui/app.js", "/ui/app.css", "/vnc.html", "/app/ui.js", "/core/rfb.js", "/defaults.json"} {
 		if got := get(target, cookies[0]).StatusCode; got != http.StatusOK {
 			t.Errorf("GET %s with the cookie: got %d, want 200", target, got)
+		}
+	}
+}
+
+func TestClipboardRefusesOtherOrigins(t *testing.T) {
+	h := newHandler(context.Background(), nil, "secret", 6080)
+	r := httptest.NewRequest("POST", "http://100.64.0.1:6080/clipboard", strings.NewReader("x"))
+	r.AddCookie(&http.Cookie{Name: "sshgui_6080", Value: "secret"})
+	r.Header.Set("Origin", "http://100.64.0.1:8000")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("got %d, want 403", w.Code)
+	}
+}
+
+func TestStyleOf(t *testing.T) {
+	for class, want := range map[string]string{
+		`"gnome-terminal-server", "Gnome-terminal"`: styleTerminal,
+		`"kitty", "kitty"`:                          styleTerminal,
+		`"xterm", "XTerm"`:                          styleXterm,
+		`"xterm", "UXTerm"`:                         styleXterm,
+		`"google-chrome", "Google-chrome"`:          styleApp,
+		`"code", "Code"`:                            styleApp,
+		``:                                          styleApp,
+	} {
+		if got := styleOf(class); got != want {
+			t.Errorf("styleOf(%s) = %s, want %s", class, got, want)
 		}
 	}
 }

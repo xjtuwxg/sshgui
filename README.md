@@ -56,7 +56,15 @@ the page to bring it back, or pin it to keep it there.
   on a slow connection. Under *Advanced* you can change the width and the quality
   of each mode. The browser remembers your choice.
 - **Statistics** shows the picture size, data rate and latency.
-- **Clipboard** exchanges text with the remote machine.
+- **Clipboard** shows the shared text, for when the shortcuts below do not fit.
+
+**Copy and paste** work between the two machines, in any language. On a Mac use
+⌘C, ⌘X and ⌘V; sshgui sends what the focused program expects, such as
+Ctrl+Shift+C in a terminal. Ctrl+C and the programs' own menus copy to your
+computer too. Only text is shared, up to 4 MB.
+
+**Switching windows.** Browsers on macOS cannot see ⌘Tab, so on a Mac use ⌥Tab,
+and ⇧⌥Tab to go back. It can be turned off in the toolbar's mode panel.
 
 There is no sound. noVNC's own page, with an on-screen keyboard for touch
 devices, is still at `/vnc.html`.

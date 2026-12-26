@@ -46,6 +46,11 @@ func newHandler(ctx context.Context, desk *desktop, token string, port int) http
 		serveViewer(ctx, desk, w, r)
 	})
 
+	addClipboardHandlers(mux, desk)
+	// Services on other ports of this machine count as the same site, so the
+	// cookie alone does not keep their pages from posting here.
+	protected := http.NewCrossOriginProtection().Handler(mux)
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
@@ -62,7 +67,7 @@ func newHandler(ctx context.Context, desk *desktop, token string, port int) http
 			http.Error(w, forbidden, http.StatusForbidden)
 			return
 		}
-		mux.ServeHTTP(w, r)
+		protected.ServeHTTP(w, r)
 	})
 }
 
@@ -149,7 +154,8 @@ func startX11VNC(t target, maxWidth int) (net.Conn, *process, error) {
 	}
 	defer f.Close()
 
-	args := []string{"-inetd", "-q", "-norc", "-nopw", "-shared", "-display", t.Display}
+	// -noprimary: report what is copied, not every text that is selected.
+	args := []string{"-inetd", "-q", "-norc", "-nopw", "-shared", "-noprimary", "-display", t.Display}
 	if size := shrink(t.Size, maxWidth); size != "" {
 		args = append(args, "-scale", size)
 	}

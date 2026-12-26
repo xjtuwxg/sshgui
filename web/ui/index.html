@@ -47,6 +47,13 @@
         <label><input type="radio" name="stats" value="on"><span>On</span></label>
       </div>
     </div>
+    <div class="row" id="switch-row">
+      <span>⌥ Tab switches remote windows</span>
+      <div class="choice" id="switch-choice">
+        <label><input type="radio" name="switch" value="off"><span>Off</span></label>
+        <label><input type="radio" name="switch" value="on"><span>On</span></label>
+      </div>
+    </div>
     <details>
       <summary>Advanced</summary>
       <div class="row">
@@ -76,7 +83,7 @@
   </section>
 
   <section id="clipboard-panel" class="panel" aria-label="Clipboard" hidden>
-    <label for="clipboard">Text copied on the remote machine appears here. Paste text here to send it.</label>
+    <label for="clipboard"><span id="clipboard-help"></span></label>
     <textarea id="clipboard" rows="6" spellcheck="false" autocomplete="off" data-gramm="false"></textarea>
   </section>
 </div>

@@ -1,4 +1,5 @@
 import RFB from '../core/rfb.js';
+import { handleKeys, isMac } from './keys.js';
 
 const $ = id => document.getElementById(id);
 
@@ -26,6 +27,7 @@ const settings = {
   mode: saved.mode in MODES ? saved.mode : 'sharp',
   pinned: saved.pinned === true,
   stats: saved.stats === true,
+  switchWindows: saved.switchWindows !== false,
   custom: { sharp: { ...saved.custom?.sharp }, saver: { ...saved.custom?.saver } },
 };
 const save = () => {
@@ -72,7 +74,8 @@ function connect() {
     $('name').textContent = e.detail.name;
     document.title = e.detail.name;
   });
-  session.addEventListener('clipboard', e => { $('clipboard').value = e.detail.text; });
+  // Something was copied on the machine. The event's own text is Latin-1 only.
+  session.addEventListener('clipboard', () => keys.copied());
   session.addEventListener('disconnect', () => {
     target.remove();
     if (session !== rfb) return; // replaced by a newer connection
@@ -190,7 +193,29 @@ $('fullscreen').addEventListener('click', async () => {
   rfb?.focus();
 });
 
-$('clipboard').addEventListener('input', () => rfb?.clipboardPasteFrom($('clipboard').value));
+// ---- Clipboard and keyboard
+
+const keys = handleKeys({
+  screen: $('screen'),
+  rfb: () => rfb,
+  switchWindows: () => settings.switchWindows,
+  onText: text => { if (openPanel !== 'clipboard') $('clipboard').value = text; },
+});
+
+let sending = 0;
+$('clipboard').addEventListener('input', () => {
+  clearTimeout(sending);
+  sending = setTimeout(() => keys.send($('clipboard').value).catch(() => {}), 300);
+});
+$('clipboard-help').textContent = isMac
+  ? 'Copy and paste work directly with ⌘C and ⌘V. You can also exchange text here.'
+  : 'Copy and paste work directly with Ctrl+C and Ctrl+V. You can also exchange text here.';
+$('switch-row').hidden = !isMac;
+$('switch-choice').addEventListener('change', e => {
+  settings.switchWindows = e.target.value === 'on';
+  save();
+  render();
+});
 
 // ---- Picture settings
 
@@ -229,6 +254,7 @@ function render() {
   $('mode-help').textContent = mode.help;
   document.querySelector(`[name=mode][value=${settings.mode}]`).checked = true;
   document.querySelector(`[name=stats][value=${settings.stats ? 'on' : 'off'}]`).checked = true;
+  document.querySelector(`[name=switch][value=${settings.switchWindows ? 'on' : 'off'}]`).checked = true;
   $('width').value = width;
   $('quality').value = quality;
   $('pin').setAttribute('aria-pressed', settings.pinned);
