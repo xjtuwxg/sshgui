@@ -1,5 +1,4 @@
-// Package web embeds the browser client (an unmodified noVNC release; only
-// defaults.json differs, to connect and scale automatically).
+// Package web embeds the browser client.
 package web
 
 import (
@@ -7,14 +6,20 @@ import (
 	"io/fs"
 )
 
-//go:embed all:novnc
+//go:embed all:novnc ui
 var files embed.FS
 
-// FS returns the static files, rooted at the noVNC directory.
-func FS() fs.FS {
-	sub, err := fs.Sub(files, "novnc")
+// NoVNC returns an unmodified noVNC release; only defaults.json differs, to
+// connect and scale automatically when its own page is used.
+func NoVNC() fs.FS { return sub("novnc") }
+
+// UI returns sshgui's page, which uses noVNC's core library.
+func UI() fs.FS { return sub("ui") }
+
+func sub(dir string) fs.FS {
+	s, err := fs.Sub(files, dir)
 	if err != nil {
 		panic(err)
 	}
-	return sub
+	return s
 }

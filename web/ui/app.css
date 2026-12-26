@@ -1,0 +1,71 @@
+:root {
+  color-scheme: dark;
+  --surface: rgb(32 34 40 / .92);
+  --line: rgb(255 255 255 / .16);
+  --text: #e9eaee;
+  --muted: #a9adb8;
+  --accent: #a9c7ff;
+  --accent-surface: #3a4a6b;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #1b1c20; }
+body, button, select, textarea { font: 500 14px/1.45 system-ui, sans-serif; color: var(--text); }
+
+#screen, #screen > * { position: absolute; inset: 0; }
+#screen > .frozen { display: flex; align-items: center; justify-content: center; }
+#screen > .frozen canvas { max-width: 100%; max-height: 100%; }
+
+/* The toolbar floats over the desktop. Only its visible parts take clicks. */
+#dock {
+  position: fixed; top: 8px; left: 0; right: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  pointer-events: none; transition: transform .18s ease-out, visibility .18s;
+}
+#dock > * { pointer-events: auto; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+#dock.away { transform: translateY(calc(-100% - 16px)); visibility: hidden; }
+
+#bar { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 22px; max-width: calc(100vw - 16px); }
+#bar button { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: none; white-space: nowrap; cursor: pointer; }
+#bar button:hover, #bar button[aria-expanded=true] { background: rgb(255 255 255 / .12); }
+#bar button[aria-pressed=true] { color: var(--accent); background: var(--accent-surface); }
+#bar svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#machine { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-width: 0; }
+#name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #e0a53f; }
+#dot.on { background: #58c27d; }
+
+#handle {
+  position: fixed; top: 0; left: 50%; z-index: 1; width: 96px; height: 12px;
+  margin-left: -48px; padding: 0; border: 0; background: none; cursor: pointer;
+}
+#handle::before { content: ""; display: block; width: 64px; height: 5px; margin: 0 auto 7px; border-radius: 0 0 5px 5px; background: rgb(150 155 170 / .75); }
+
+.panel { width: min(380px, calc(100vw - 16px)); padding: 16px; border-radius: 16px; }
+.panel p { margin: 10px 0 14px; color: var(--muted); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.row + .row { margin-top: 10px; }
+.choice { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
+.choice input { position: absolute; opacity: 0; }
+.choice span { display: block; padding: 4px 11px; border-radius: 7px; color: var(--muted); cursor: pointer; }
+.choice input:checked + span { color: var(--accent); background: var(--accent-surface); }
+details { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+summary { color: var(--muted); cursor: pointer; }
+summary + .row { margin-top: 12px; }
+select, textarea { background: #15161a; border: 1px solid var(--line); border-radius: 8px; }
+select { padding: 5px 8px; }
+textarea { display: block; width: 100%; margin-top: 10px; padding: 8px; resize: vertical; font-family: ui-monospace, monospace; font-weight: 400; }
+#clipboard-panel label { color: var(--muted); }
+.link { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.choice input:focus-visible + span { outline: 2px solid var(--accent); }
+
+#message, #stats { position: fixed; background: var(--surface); border: 1px solid var(--line); }
+#message { left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(440px, calc(100vw - 32px)); padding: 14px 18px; border-radius: 12px; white-space: pre-line; }
+#stats { left: 8px; bottom: 8px; padding: 6px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, monospace; white-space: pre; pointer-events: none; }
+
+@media (max-width: 640px) {
+  #clipboard-button, #fullscreen { font-size: 0; gap: 0; }
+  #machine { max-width: 34vw; }
+}
+@media (prefers-reduced-motion: reduce) { #dock { transition: none; } }

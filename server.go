@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os/exec"
+	"strconv"
 	"time"
 
 	"github.com/coder/websocket"
@@ -31,9 +32,15 @@ func newHandler(ctx context.Context, desk *desktop, token string, port int) http
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /", http.FileServerFS(web.FS()))
+	mux.Handle("GET /", http.FileServerFS(web.NoVNC()))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/vnc.html", http.StatusFound)
+		http.ServeFileFS(w, r, web.UI(), "index.html")
+	})
+	mux.Handle("GET /ui/", http.StripPrefix("/ui/", http.FileServerFS(web.UI())))
+	// For the client to measure the latency, and to tell a wrong token (403)
+	// from a machine that is unreachable.
+	mux.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /websockify", func(w http.ResponseWriter, r *http.Request) {
 		serveViewer(ctx, desk, w, r)
@@ -48,7 +55,7 @@ func newHandler(ctx context.Context, desk *desktop, token string, port int) http
 				Name: cookieName, Value: token, Path: "/", MaxAge: 365 * 24 * 3600,
 				HttpOnly: true, SameSite: http.SameSiteLaxMode,
 			})
-			http.Redirect(w, r, "/vnc.html", http.StatusFound)
+			http.Redirect(w, r, "/", http.StatusFound)
 			return
 		}
 		if c, err := r.Cookie(cookieName); err != nil || !valid(c.Value) {
@@ -62,6 +69,11 @@ func newHandler(ctx context.Context, desk *desktop, token string, port int) http
 // serveViewer connects one browser to the desktop, through an x11vnc process
 // that lives exactly as long as the connection.
 func serveViewer(ctx context.Context, desk *desktop, w http.ResponseWriter, r *http.Request) {
+	maxWidth, err := parseWidth(r.URL.Query().Get("width"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	desk.viewers.Add(1)
 	defer desk.viewers.Done()
 
@@ -79,7 +91,7 @@ func serveViewer(ctx context.Context, desk *desktop, w http.ResponseWriter, r *h
 		ws.Close(websocket.StatusInternalError, "no desktop to show, see: sshgui status")
 		return
 	}
-	vnc, proc, err := startX11VNC(t)
+	vnc, proc, err := startX11VNC(t, maxWidth)
 	if err != nil {
 		log.Print(err)
 		ws.Close(websocket.StatusInternalError, "x11vnc did not start")
@@ -124,7 +136,7 @@ func serveViewer(ctx context.Context, desk *desktop, w http.ResponseWriter, r *h
 
 // startX11VNC runs x11vnc in inetd mode, where it serves the one connection it
 // is given. That leaves no VNC port open for others on this machine to find.
-func startX11VNC(t target) (net.Conn, *process, error) {
+func startX11VNC(t target, maxWidth int) (net.Conn, *process, error) {
 	ours, theirs, err := tcpPair()
 	if err != nil {
 		return nil, nil, err
@@ -137,7 +149,11 @@ func startX11VNC(t target) (net.Conn, *process, error) {
 	}
 	defer f.Close()
 
-	cmd := exec.Command("x11vnc", "-inetd", "-q", "-norc", "-nopw", "-shared", "-display", t.Display)
+	args := []string{"-inetd", "-q", "-norc", "-nopw", "-shared", "-display", t.Display}
+	if size := shrink(t.Size, maxWidth); size != "" {
+		args = append(args, "-scale", size)
+	}
+	cmd := exec.Command("x11vnc", args...)
 	cmd.Env = t.env()
 	cmd.Stdin, cmd.Stdout = f, f
 	proc, err := startProcess(cmd)
@@ -146,6 +162,32 @@ func startX11VNC(t target) (net.Conn, *process, error) {
 		return nil, nil, err
 	}
 	return ours, proc, nil
+}
+
+// defaultWidth is for clients that do not ask for a width. A Retina laptop
+// shows about this many pixels, so sending more is mostly wasted.
+const defaultWidth = 2560
+
+// parseWidth reads the widest picture a viewer wants, where 0 is no limit.
+func parseWidth(s string) (int, error) {
+	if s == "" {
+		return defaultWidth, nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n != 0 && (n < 320 || n > 16384) {
+		return 0, errors.New("width must be 0, or from 320 to 16384")
+	}
+	return n, nil
+}
+
+// shrink returns the size that fits a desktop into maxWidth, or "" if it fits
+// already.
+func shrink(size string, maxWidth int) string {
+	var w, h int
+	if _, err := fmt.Sscanf(size, "%dx%d", &w, &h); err != nil || maxWidth == 0 || w <= maxWidth {
+		return ""
+	}
+	return fmt.Sprintf("%dx%d", maxWidth, h*maxWidth/w)
 }
 
 // tcpPair returns two ends of a loopback connection. A Unix socket pair would

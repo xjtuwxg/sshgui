@@ -21,7 +21,7 @@ func TestAccessNeedsToken(t *testing.T) {
 		return w.Result()
 	}
 
-	for _, target := range []string{"/", "/vnc.html", "/websockify", "/?token=", "/?token=wrong", "/vnc.html?token=secret"} {
+	for _, target := range []string{"/", "/vnc.html", "/ui/app.js", "/ping", "/websockify", "/?token=", "/?token=wrong", "/vnc.html?token=secret"} {
 		if got := get(target).StatusCode; got != http.StatusForbidden {
 			t.Errorf("GET %s without a cookie: got %d, want 403", target, got)
 		}
@@ -31,14 +31,14 @@ func TestAccessNeedsToken(t *testing.T) {
 	}
 
 	login := get("/?token=secret")
-	if login.StatusCode != http.StatusFound || login.Header.Get("Location") != "/vnc.html" {
+	if login.StatusCode != http.StatusFound || login.Header.Get("Location") != "/" {
 		t.Fatalf("login: got %d to %q", login.StatusCode, login.Header.Get("Location"))
 	}
 	cookies := login.Cookies()
 	if len(cookies) != 1 || !cookies[0].HttpOnly {
 		t.Fatalf("login cookies: %v", cookies)
 	}
-	for _, target := range []string{"/vnc.html", "/app/ui.js", "/core/rfb.js", "/defaults.json"} {
+	for _, target := range []string{"/", "/ui/app.js", "/ui/app.css", "/vnc.html", "/app/ui.js", "/core/rfb.js", "/defaults.json"} {
 		if got := get(target, cookies[0]).StatusCode; got != http.StatusOK {
 			t.Errorf("GET %s with the cookie: got %d, want 200", target, got)
 		}
@@ -56,6 +56,34 @@ func TestParseOptions(t *testing.T) {
 	o, err := parseOptions([]string{"--display", ":1", "--port", "7000"})
 	if err != nil || o.Display != ":1" || o.Port != 7000 || o.Size != "1600x900" {
 		t.Errorf("got %+v, %v", o, err)
+	}
+}
+
+func TestParseWidth(t *testing.T) {
+	for in, want := range map[string]int{"": defaultWidth, "0": 0, "1600": 1600} {
+		if got, err := parseWidth(in); err != nil || got != want {
+			t.Errorf("parseWidth(%q) = %d, %v, want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"-1", "10", "99999", "1600x900", "-display"} {
+		if _, err := parseWidth(in); err == nil {
+			t.Errorf("parseWidth(%q) was accepted", in)
+		}
+	}
+}
+
+func TestShrink(t *testing.T) {
+	for _, c := range []struct {
+		size string
+		max  int
+		want string
+	}{
+		{"5120x2880", 2560, "2560x1440"}, {"3840x2160", 2560, "2560x1440"},
+		{"2560x1440", 2560, ""}, {"1600x900", 2560, ""}, {"5120x2880", 0, ""},
+	} {
+		if got := shrink(c.size, c.max); got != c.want {
+			t.Errorf("shrink(%s, %d) = %q, want %q", c.size, c.max, got, c.want)
+		}
 	}
 }
 

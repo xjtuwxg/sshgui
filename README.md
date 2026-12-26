@@ -48,7 +48,18 @@ A virtual desktop renders OpenGL on the CPU. For GPU rendering without a
 monitor, turn on automatic login so that the real desktop is running, or plug in
 an HDMI dummy plug.
 
-**Clipboard.** Open the tab at the left edge of the page to exchange text.
+**The toolbar** hides itself. Move the pointer to the small grip at the top of
+the page to bring it back, or pin it to keep it there.
+
+- **Mode.** *Sharp* sends a picture up to 2560 pixels wide. *Data Saver* sends up
+  to 1600 pixels with stronger compression, about a quarter of the data; use it
+  on a slow connection. Under *Advanced* you can change the width and the quality
+  of each mode. The browser remembers your choice.
+- **Statistics** shows the picture size, data rate and latency.
+- **Clipboard** exchanges text with the remote machine.
+
+There is no sound. noVNC's own page, with an on-screen keyboard for touch
+devices, is still at `/vnc.html`.
 
 ## Security
 
